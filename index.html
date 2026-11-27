@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi Conso Pellets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#eef1f6; --card:#ffffff;
+    --accent:#e8702f; --accent-dark:#bd4f1e; --accent-light:#ffe3cf;
+    --eco:#0d9488; --eco-dark:#0b6b63; --eco-light:#d6f3ef;
+    --violet:#7c5cff;
+    --text:#1f2430; --muted:#6b7280;
+    --ok:#16a34a; --bad:#ef4444; --warn:#f59e0b;
+    --radius:16px; --shadow:0 2px 14px rgba(20,20,40,0.07); --shadow-hover:0 10px 28px rgba(20,20,40,0.14);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Inter', 'Segoe UI', sans-serif; color:var(--text); padding-bottom:60px;
+    background-color:var(--bg);
+    background-image: radial-gradient(circle, rgba(31,36,48,0.055) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  h1,h2,h3{ font-family:'Space Grotesk', sans-serif; letter-spacing:-0.01em; }
+  ::-webkit-scrollbar{ width:10px; height:10px; }
+  ::-webkit-scrollbar-track{ background:#e4e8ef; border-radius:10px; }
+  ::-webkit-scrollbar-thumb{ background:linear-gradient(180deg,var(--accent),var(--eco)); border-radius:10px; }
+
+  @keyframes gradientShift{
+    0%{ background-position:0% 50%; }
+    50%{ background-position:100% 50%; }
+    100%{ background-position:0% 50%; }
+  }
+  header{
+    background:linear-gradient(120deg,#e8702f,#c2384f,#7c5cff,#0d9488);
+    background-size:300% 300%;
+    animation:gradientShift 18s ease infinite;
+    color:white; padding:20px 28px; display:flex; justify-content:space-between; align-items:center;
+    flex-wrap:wrap; gap:12px; box-shadow:0 4px 20px rgba(0,0,0,0.18); position:sticky; top:0; z-index:10;
+  }
+  header h1{ margin:0; font-size:1.5rem; font-weight:700; }
+  header p{ margin:3px 0 0; font-size:0.84rem; opacity:0.92; font-family:'JetBrains Mono', monospace; }
+  #statusBar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .dot{ width:10px; height:10px; border-radius:50%; background:var(--bad); display:inline-block; box-shadow:0 0 8px var(--bad); transition:0.3s; }
+  .dot.ok{ background:var(--ok); box-shadow:0 0 10px var(--ok); }
+  .dot.sync{ background:var(--warn); box-shadow:0 0 10px var(--warn); animation:pulse 1s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+  button{
+    cursor:pointer; border:none; border-radius:11px; padding:10px 16px; font-size:0.85rem; font-weight:600;
+    font-family:'Inter', sans-serif; transition:transform 0.15s ease, box-shadow 0.15s ease; letter-spacing:0.01em;
+  }
+  button:hover{ transform:translateY(-1px); }
+  button:active{ transform:translateY(0); }
+  button:disabled{ opacity:0.5; cursor:not-allowed; transform:none; }
+  .btn-primary{ background:white; color:var(--accent-dark); }
+  .btn-primary:hover{ box-shadow:0 6px 16px rgba(255,255,255,0.35); }
+  .btn-secondary{ background:linear-gradient(135deg,var(--accent),var(--accent-dark)); color:white; }
+  .btn-secondary:hover{ box-shadow:0 8px 18px rgba(232,112,47,0.4); }
+  .btn-small{ padding:6px 11px; font-size:0.75rem; border-radius:9px; }
+  .btn-danger{ background:linear-gradient(135deg,#f87171,var(--bad)); color:white; }
+  .btn-danger:hover{ box-shadow:0 6px 14px rgba(239,68,68,0.4); }
+  .btn-ok{ background:linear-gradient(135deg,#34d399,var(--ok)); color:white; }
+  .btn-ok:hover{ box-shadow:0 6px 14px rgba(22,163,74,0.4); }
+  .btn-warn{ background:linear-gradient(135deg,#fbbf24,var(--warn)); color:white; }
+  .btn-warn:hover{ box-shadow:0 6px 14px rgba(245,158,11,0.4); }
+
+  main{ max-width:1250px; margin:24px auto; padding:0 20px; display:flex; flex-direction:column; gap:22px; }
+  .card{
+    background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:22px 26px;
+    border:1px solid rgba(31,36,48,0.05); transition:box-shadow 0.25s ease;
+  }
+  .card h2{
+    margin-top:0; font-size:1.12rem; color:var(--accent-dark); border-bottom:2px solid var(--accent-light);
+    padding-bottom:10px; font-weight:600;
+  }
+  .grid-form{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+  label{ display:block; font-size:0.76rem; color:var(--muted); margin-bottom:5px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em; }
+  input, select, textarea{
+    width:100%; padding:9px 10px; border:1.5px solid #e2e6ee; border-radius:9px; font-size:0.88rem;
+    background:#fafbfd; font-family:'Inter', sans-serif; transition:border-color 0.15s, box-shadow 0.15s;
+  }
+  input:focus, select:focus, textarea:focus{
+    outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(232,112,47,0.15);
+  }
+  .row{ display:flex; gap:8px; align-items:flex-end; }
+  .row input, .row select{ flex:1; }
+  .hint{ font-size:0.72rem; color:var(--muted); margin-top:4px; }
+  .form-actions{ margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; }
+
+  .banner{ padding:12px 18px; border-radius:12px; font-size:0.85rem; margin-bottom:6px; }
+  .banner-warn{ background:#fef2f2; border:1px solid var(--bad); color:#b91c1c; }
+  .banner-info{ background:#fffbeb; border:1px solid var(--warn); color:#92400e; }
+
+  .sac-card{
+    border:1px solid #f0e3d6; border-radius:14px; padding:18px 20px; margin-bottom:18px;
+    background:linear-gradient(180deg,#fffaf5,#fff6ee); transition:box-shadow 0.25s ease, transform 0.2s ease;
+  }
+  .sac-card:hover{ box-shadow:var(--shadow-hover); transform:translateY(-1px); }
+  .sac-header{ display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+  .sac-header h3{ margin:0; font-size:1.08rem; font-weight:600; }
+  .badge{ font-size:0.72rem; padding:4px 11px; border-radius:20px; background:linear-gradient(135deg,var(--accent),var(--accent-dark)); color:white; font-weight:600; }
+  .badge-warn{ font-size:0.68rem; padding:3px 9px; border-radius:20px; background:var(--warn); color:white; font-weight:700; margin-left:6px; }
+
+  .kpi-mini-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:14px 0; }
+  .kpi-mini{ background:#fff; border:1px solid #f0e2cd; border-radius:10px; padding:10px 10px; text-align:center; transition:transform 0.15s; }
+  .kpi-mini:hover{ transform:translateY(-2px); }
+  .kpi-mini .val{ font-size:1.12rem; font-weight:700; color:var(--accent-dark); font-family:'JetBrains Mono', monospace; }
+  .kpi-mini .lbl{ font-size:0.67rem; color:var(--muted); margin-top:3px; }
+
+  .mini-table{ width:100%; font-size:0.78rem; border-collapse:collapse; margin:12px 0; }
+  .mini-table th, .mini-table td{ padding:7px 8px; border-bottom:1px solid #f1e8dc; text-align:left; font-family:'JetBrains Mono', monospace; }
+  .mini-table th{ background:#fbf0e3; color:var(--accent-dark); font-family:'Inter', sans-serif; font-weight:700; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.03em; }
+  .mini-table tr.suspect{ background:#fff3cd; }
+  .mini-table tbody tr:hover{ background:#fff8ef; }
+
+  .add-entry-form, .absence-range-form{ background:#fff; border:1.5px dashed #e2c7a6; border-radius:12px; padding:14px 16px; margin-top:12px; }
+  .absence-range-form{ background:#fffaf0; border:1.5px dashed #ecb978; }
+  .add-entry-form .grid-form, .absence-range-form .grid-form{ grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); }
+  .section-title{ font-size:0.82rem; font-weight:700; color:var(--accent-dark); margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+  .kpi-group-title{ font-size:0.86rem; font-weight:700; color:var(--accent-dark); margin:16px 0 10px; }
+
+  .kpi-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
+  .kpi{
+    background:linear-gradient(145deg,#fff,#fbf6ef); border-radius:12px; padding:16px 18px; text-align:center;
+    border:1px solid #f0e2cd; transition:transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .kpi:hover{ transform:translateY(-3px); box-shadow:var(--shadow-hover); }
+  .kpi .val{ font-size:1.5rem; font-weight:700; color:var(--accent-dark); font-family:'JetBrains Mono', monospace; }
+  .kpi .lbl{ font-size:0.75rem; color:var(--muted); margin-top:5px; }
+
+  .charts-stack{ display:flex; flex-direction:column; gap:30px; }
+  .chart-wrap{ position:relative; width:100%; height:340px; }
+  canvas{ width:100% !important; height:100% !important; }
+
+  table.history{ width:100%; border-collapse:collapse; font-size:0.78rem; }
+  table.history th, table.history td{ padding:9px 8px; border-bottom:1px solid #eef0f4; text-align:left; white-space:nowrap; font-family:'JetBrains Mono', monospace; }
+  table.history th{ background:#f4f6fa; color:var(--accent-dark); position:sticky; top:0; font-family:'Inter', sans-serif; font-weight:700; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.03em; }
+  table.history tbody tr:nth-child(even){ background:#fafbfd; }
+  table.history tbody tr:hover{ background:#fff3e9; }
+
+  .score-cell{ display:flex; flex-direction:column; gap:5px; align-items:flex-start; }
+  .score-badge{ padding:4px 11px; border-radius:20px; font-weight:700; color:white; font-size:0.76rem; font-family:'JetBrains Mono', monospace; box-shadow:0 2px 6px rgba(0,0,0,0.18); }
+  .mini-bar{ width:72px; height:6px; border-radius:4px; background:#e9ecf1; overflow:hidden; }
+  .mini-bar-fill{ height:100%; border-radius:4px; transition:width 0.5s ease; }
+  .excluded-tag{ font-size:0.72rem; color:var(--bad); font-weight:700; }
+  .table-wrap{ overflow-x:auto; max-height:420px; }
+
+  details{ background:#fafbfd; border-radius:12px; border:1px solid #eef0f4; padding:4px 6px; }
+  details + details{ margin-top:14px; }
+  details summary{
+    cursor:pointer; font-weight:600; color:var(--accent-dark); list-style:none; padding:12px 14px;
+    display:flex; align-items:center; gap:10px; font-family:'Space Grotesk', sans-serif;
+  }
+  details summary::-webkit-details-marker{ display:none; }
+  details summary::before{
+    content:"▸"; display:inline-block; transition:transform 0.25s ease; color:var(--accent); font-size:0.9rem;
+  }
+  details[open] summary::before{ transform:rotate(90deg); }
+  details > div, details .explain-box{ padding:0 16px 16px; }
+
+  .explain-box{ background:transparent; font-size:0.9rem; line-height:1.65; }
+  code{ background:#f1e9df; padding:2px 6px; border-radius:5px; font-family:'JetBrains Mono', monospace; font-size:0.84em; }
+  .empty-msg{ color:var(--muted); font-style:italic; font-size:0.88rem; }
+  .loading-overlay{ text-align:center; padding:40px; color:var(--muted); font-family:'JetBrains Mono', monospace; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🔥 Suivi de consommation de pellets</h1>
+    <p>Suivi journalier & comparaison scientifique qualité/prix — La Chapelle-Anthenaise</p>
+  </div>
+  <div id="statusBar">
+    <span><span class="dot" id="statusDot"></span> <span id="statusText">Connexion...</span></span>
+    <button class="btn-primary" id="btnRefresh">🔄 Rafraîchir</button>
+  </div>
+</header>
+
+<main>
+
+  <div class="banner banner-warn" id="errorBanner" style="display:none;"></div>
+
+  <section class="card" id="loadingCard">
+    <div class="loading-overlay">⏳ Chargement des données depuis le cloud...</div>
+  </section>
+
+  <div id="appContent" style="display:none;">
+
+  <section class="card">
+    <h2>➕ Démarrer un nouveau sac</h2>
+    <form id="newSacForm">
+      <div class="grid-form">
+        <div><label>Marque du sac</label><input type="text" id="marque" required placeholder="Ex : BioEcoPellet"></div>
+        <div><label>Prix du sac (€)</label><input type="number" id="prix" step="0.01" min="0.01" required></div>
+        <div><label>Poids du sac (kg)</label><input type="number" id="poids" step="0.1" min="0" value="15" required></div>
+        <div><label>Date de début</label><input type="date" id="dateDebut" required></div>
+      </div>
+      <p class="hint">Le prix doit être strictement supérieur à 0 € — un sac sans prix ne peut pas être comparé aux autres.</p>
+      <div class="form-actions"><button type="submit" class="btn-secondary" id="btnStartSac">🚀 Démarrer ce sac</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>🔥 Sacs en cours — suivi journalier</h2>
+    <div id="ongoingContainer"><p class="empty-msg">Aucun sac en cours pour le moment.</p></div>
+  </section>
+
+  <section class="card">
+    <h2>📊 Indicateurs clés (sacs terminés)</h2>
+    <div class="kpi-grid" id="kpiGridCount"></div>
+    <div class="kpi-group-title">🔥 Efficacité thermique (indépendante du prix)</div>
+    <div class="kpi-grid" id="kpiGridThermal"></div>
+    <div class="kpi-group-title">💶 Score économique (pondéré par le prix)</div>
+    <div class="kpi-grid" id="kpiGridEco"></div>
+  </section>
+
+  <section class="card">
+    <h2>📈 Visualisation comparative</h2>
+    <div class="charts-stack">
+      <div class="chart-wrap"><canvas id="chartThermal"></canvas></div>
+      <div class="chart-wrap"><canvas id="chartEco"></canvas></div>
+      <div class="chart-wrap"><canvas id="chartScatter"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>📋 Historique des sacs terminés</h2>
+    <div class="table-wrap">
+      <table class="history" id="historyTable">
+        <thead><tr>
+          <th>Marque</th><th>Début</th><th>Fin</th><th>Jours actifs</th><th>Jours absents</th>
+          <th>Prix (€)</th><th>Poids (kg)</th><th>Degrés-jours cumulés</th>
+          <th>Degrés-jours par kg</th><th>Degrés-jours par euro</th><th>Taux d'encrassement moyen</th>
+          <th>Score thermique</th><th>Score économique</th><th></th>
+        </tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Comprendre les deux scores de cette application</summary>
+      <div class="explain-box">
+        Le <strong>degré-jour</strong> mesure l'effort de chauffe réellement fourni en une journée : écart entre la
+        température souhaitée et la température extérieure, multiplié par le temps d'utilisation.
+        Exemple : consigne 20°C, 5°C dehors, poêle allumé 12h sur 24h → (20 − 5) × (12 ÷ 24) = <strong>7,5 degrés-jours</strong>.<br><br>
+        À partir de cette mesure, l'application calcule <strong>deux scores distincts et complémentaires</strong> :<br><br>
+        🔥 <strong>Score d'efficacité thermique</strong> (indépendant du prix) : répond à "ce sac chauffe-t-il bien,
+        peu importe ce qu'il coûte ?". Basé sur les degrés-jours fournis par kilo de pellets.<br>
+        💶 <strong>Score économique</strong> (pondéré par le prix) : répond à "ce sac est-il rentable ?". Basé sur les
+        degrés-jours fournis par euro dépensé.<br><br>
+        Ces deux scores te permettent de faire un vrai choix éclairé : un sac un peu moins performant thermiquement
+        mais beaucoup moins cher peut très bien ressortir comme le meilleur choix économique.
+      </div>
+    </details>
+
+    <details>
+      <summary>Comment les deux scores et la projection sont-ils calculés, en détail ?</summary>
+      <div style="line-height:1.7; font-size:0.88rem;">
+        <strong>Étape 1 — Degrés-jours cumulés du sac (jours "Normal" uniquement) :</strong><br>
+        <code>Degrés-jours cumulés = Σ (Température consigne − Température extérieure à 19h) × (Durée d'utilisation ÷ 24)</code><br><br>
+
+        <strong>🔥 Score d'efficacité thermique (indépendant du prix) :</strong><br>
+        <code>Efficacité thermique = Degrés-jours cumulés ÷ Poids du sac (kg)</code><br>
+        <code>Score thermique brut = (Efficacité − pire efficacité observée) ÷ (meilleure − pire)</code>, parmi tes sacs valides<br>
+        <code>Score thermique final = Score brut × (1 − 0,15 × (Taux d'encrassement moyen − 1) ÷ 4)</code><br><br>
+
+        <strong>💶 Score économique (pondéré par le prix) :</strong><br>
+        <code>Efficacité économique = Degrés-jours cumulés ÷ Prix du sac (€)</code><br>
+        <code>Score économique brut = (Efficacité − pire efficacité observée) ÷ (meilleure − pire)</code>, parmi tes sacs valides<br>
+        <code>Score économique final = Score brut × (1 − 0,15 × (Taux d'encrassement moyen − 1) ÷ 4)</code><br><br>
+
+        <strong>Important :</strong> les scores 0 et 1 représentent toujours le pire et le meilleur sac <em>de ta base
+        actuelle</em>, pour chaque score séparément — ce ne sont pas des notes absolues. Plus tu ajoutes de sacs, plus
+        l'échelle devient représentative.<br><br>
+
+        <strong>Comment utiliser les deux scores ensemble :</strong> si un sac a un score thermique élevé mais un score
+        économique plus faible, c'est un sac qui chauffe très bien mais qui coûte cher pour ce qu'il apporte. À l'inverse,
+        un sac avec un score thermique moyen mais un excellent score économique peut être un très bon choix si le budget
+        est ta priorité.<br><br>
+
+        <strong>Détection d'anomalies :</strong> chaque journée saisie est vérifiée automatiquement (durée, température,
+        ou effort de chauffe hors norme), avec un badge ⚠️ si une valeur semble suspecte.
+      </div>
+    </details>
+  </section>
+
+  </div>
+
+</main>
+
+<script>
+/* ===================== CONFIG ===================== */
+const API_URL = "https://script.google.com/macros/s/AKfycbwTLddfmpbWar2mvTvwcrMtKZK5hBjkgltKhdhztm2IbN-JS7oMOJT9Yqvj9QnqGgSg/exec"; // Ex : https://script.google.com/macros/s/AKfycbx.../exec
+const LAT = 48.1222, LON = -0.678; // La Chapelle-Anthenaise
+const FOULING_ALPHA = 0.15;
+const MAX_PLAUSIBLE_DD_PER_DAY = 60;
+const MIN_PLAUSIBLE_TEMP = -25, MAX_PLAUSIBLE_TEMP = 40;
+
+let sacs = [];
+let journal = [];
+let isSyncing = false;
+
+/* ===================== UTILS ===================== */
+const todayISO = ()=> new Date().toISOString().slice(0,10);
+const yesterdayISO = ()=>{ const d=new Date(); d.setDate(d.getDate()-1); return d.toISOString().slice(0,10); };
+const newId = ()=> Date.now() + Math.floor(Math.random()*1000);
+
+function dateRangeArray(startStr, endStr){
+  const dates = [];
+  let cur = new Date(startStr);
+  const end = new Date(endStr);
+  while(cur <= end){
+    dates.push(cur.toISOString().slice(0,10));
+    cur.setDate(cur.getDate()+1);
+  }
+  return dates;
+}
+
+function entryDD(e){
+  const tc = parseFloat(e.temp_consigne_c), te = parseFloat(e.temp_ext_19h_c), h = parseFloat(e.duree_util_h);
+  if(isNaN(tc) || isNaN(te) || isNaN(h)) return 0;
+  return (tc - te) * (h/24);
+}
+
+function entryIsSuspect(e){
+  if(e.statut_jour !== 'Normal') return false;
+  const h = parseFloat(e.duree_util_h);
+  const te = parseFloat(e.temp_ext_19h_c);
+  if(!isNaN(h) && (h > 24 || h < 0)) return true;
+  if(!isNaN(te) && (te < MIN_PLAUSIBLE_TEMP || te > MAX_PLAUSIBLE_TEMP)) return true;
+  if(Math.abs(entryDD(e)) > MAX_PLAUSIBLE_DD_PER_DAY) return true;
+  return false;
+}
+
+/* ===================== COMMUNICATION AVEC LE GOOGLE SHEET ===================== */
+function setSyncStatus(state){
+  // state : 'ok' | 'sync' | 'error'
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  dot.classList.remove('ok','sync');
+  if(state === 'ok'){ dot.classList.add('ok'); text.textContent = 'Synchronisé ✔'; }
+  else if(state === 'sync'){ dot.classList.add('sync'); text.textContent = 'Synchronisation...'; }
+  else { text.textContent = 'Erreur de connexion'; }
+}
+
+function showError(msg){
+  const banner = document.getElementById('errorBanner');
+  banner.style.display = 'block';
+  banner.textContent = '⚠️ ' + msg;
+}
+function hideError(){
+  document.getElementById('errorBanner').style.display = 'none';
+}
+
+async function apiLoad(){
+  setSyncStatus('sync');
+  try{
+    const resp = await fetch(`${API_URL}?action=load`);
+    const data = await resp.json();
+    if(!data.ok) throw new Error(data.error || 'Erreur inconnue');
+    sacs = data.sacs || [];
+    journal = data.journal || [];
+    setSyncStatus('ok');
+    hideError();
+  }catch(err){
+    console.error(err);
+    setSyncStatus('error');
+    showError("Impossible de charger les données depuis Google Sheets. Vérifie ta connexion internet ou l'URL configurée. Détail : " + err.message);
+  }
+}
+
+async function apiCall(action, params){
+  setSyncStatus('sync');
+  try{
+    const query = new URLSearchParams({ action, ...params }).toString();
+    const resp = await fetch(`${API_URL}?${query}`, { method:'POST' });
+    const data = await resp.json();
+    if(!data.ok) throw new Error(data.error || 'Erreur inconnue');
+    setSyncStatus('ok');
+    hideError();
+    return true;
+  }catch(err){
+    console.error(err);
+    setSyncStatus('error');
+    showError("Échec de l'enregistrement. Vérifie ta connexion internet. Détail : " + err.message);
+    return false;
+  }
+}
+
+async function saveSac(sac){
+  return apiCall('saveSac', { data: JSON.stringify(sac) });
+}
+async function saveEntry(entry){
+  return apiCall('saveEntry', { data: JSON.stringify(entry) });
+}
+async function deleteSacRemote(id){
+  return apiCall('deleteSac', { id });
+}
+async function deleteEntryRemote(id){
+  return apiCall('deleteEntry', { id });
+}
+
+document.getElementById('btnRefresh').addEventListener('click', async ()=>{
+  await apiLoad();
+  renderAll();
+});
+
+/* ===================== METEO (OPEN-METEO) ===================== */
+async function fetchTemp19h(dateStr){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const target = new Date(dateStr);
+  const diffDays = Math.floor((today - target)/86400000);
+  const url = diffDays > 5
+    ? `https://archive-api.open-meteo.com/v1/archive?latitude=${LAT}&longitude=${LON}&start_date=${dateStr}&end_date=${dateStr}&hourly=temperature_2m&timezone=Europe%2FParis`
+    : `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&start_date=${dateStr}&end_date=${dateStr}&hourly=temperature_2m&timezone=Europe%2FParis`;
+  try{
+    const json = await (await fetch(url)).json();
+    const times = json.hourly?.time || [];
+    const temps = json.hourly?.temperature_2m || [];
+    const idx = times.findIndex(t => t.endsWith('T19:00'));
+    return idx >= 0 ? temps[idx] : null;
+  }catch(e){ console.error('Erreur météo', e); return null; }
+}
+
+/* ===================== CALCULS SCIENTIFIQUES ===================== */
+function computeSacMetrics(sac){
+  const entries = journal.filter(j=> String(j.sac_id) === String(sac.id)).sort((a,b)=> new Date(a.date)-new Date(b.date));
+  const normal = entries.filter(e=> e.statut_jour === 'Normal');
+  const absent = entries.filter(e=> e.statut_jour === 'Absent');
+  let DD_total = 0; const encrassValues = [];
+  normal.forEach(e=>{
+    DD_total += entryDD(e);
+    if(e.encrassement !== '' && e.encrassement != null && !isNaN(Number(e.encrassement))) encrassValues.push(Number(e.encrassement));
+  });
+  const avgEncrass = encrassValues.length ? encrassValues.reduce((a,b)=>a+b,0)/encrassValues.length : 3;
+  const nSuspect = entries.filter(entryIsSuspect).length;
+  return { entries, n_active: normal.length, n_absent: absent.length, DD_total, avgEncrass, encrassIsAssumed: encrassValues.length===0, nSuspect };
+}
+
+function normalizeScores(items, getEff){
+  const effs = items.map(it=> getEff(it)).filter(v=> v !== null && v !== undefined && !isNaN(v));
+  const min = effs.length ? Math.min(...effs) : 0;
+  const max = effs.length ? Math.max(...effs) : 0;
+  return { min, max, count: effs.length };
+}
+
+function computeClosedMetrics(){
+  const closed = sacs.filter(s=> s.statut === 'Terminé');
+  const metrics = {};
+  closed.forEach(s=> metrics[s.id] = computeSacMetrics(s));
+
+  const thermalValid = closed.filter(s=> parseFloat(s.poids_kg) > 0 && metrics[s.id].DD_total > 0);
+  const thermalStats = normalizeScores(thermalValid, s=> metrics[s.id].DD_total / parseFloat(s.poids_kg));
+
+  const ecoValid = closed.filter(s=> parseFloat(s.prix_eur) > 0 && metrics[s.id].DD_total > 0);
+  const ecoStats = normalizeScores(ecoValid, s=> metrics[s.id].DD_total / parseFloat(s.prix_eur));
+
+  closed.forEach(s=>{
+    const m = metrics[s.id];
+    const foulingFactor = 1 - FOULING_ALPHA * ((m.avgEncrass - 1) / 4);
+
+    m.thermalExcluded = !(parseFloat(s.poids_kg) > 0 && m.DD_total > 0);
+    if(!m.thermalExcluded){
+      m.efficacite_thermique = m.DD_total / parseFloat(s.poids_kg);
+      m.score_thermique_brut = (thermalStats.count > 1 && thermalStats.max > thermalStats.min)
+        ? (m.efficacite_thermique - thermalStats.min) / (thermalStats.max - thermalStats.min) : 0.5;
+      m.score_thermique_final = Math.max(0, Math.min(1, m.score_thermique_brut * foulingFactor));
+    } else {
+      m.efficacite_thermique = null; m.score_thermique_brut = null; m.score_thermique_final = null;
+    }
+
+    m.ecoExcluded = !(parseFloat(s.prix_eur) > 0 && m.DD_total > 0);
+    if(!m.ecoExcluded){
+      m.efficacite_eco = m.DD_total / parseFloat(s.prix_eur);
+      m.score_eco_brut = (ecoStats.count > 1 && ecoStats.max > ecoStats.min)
+        ? (m.efficacite_eco - ecoStats.min) / (ecoStats.max - ecoStats.min) : 0.5;
+      m.score_eco_final = Math.max(0, Math.min(1, m.score_eco_brut * foulingFactor));
+    } else {
+      m.efficacite_eco = null; m.score_eco_brut = null; m.score_eco_final = null;
+    }
+  });
+  return metrics;
+}
+
+function computeKgPerDD(metricsClosed, brand){
+  const closedWithDD = sacs.filter(s=> s.statut==='Terminé' && metricsClosed[s.id] && !metricsClosed[s.id].thermalExcluded);
+  const sameBrand = closedWithDD.filter(s=> s.marque === brand);
+  const pool = sameBrand.length ? sameBrand : closedWithDD;
+  if(!pool.length) return null;
+  const ratios = pool.map(s=> parseFloat(s.poids_kg) / metricsClosed[s.id].DD_total);
+  return { value: ratios.reduce((a,b)=>a+b,0)/ratios.length, basedOnBrand: sameBrand.length>0, n: pool.length };
+}
+
+function computeProjection(sac, m, kgInfo){
+  if(!kgInfo || m.DD_total <= 0) return null;
+  const kgConsumedEst = m.DD_total * kgInfo.value;
+  const kgRestant = Math.max(0, parseFloat(sac.poids_kg) - kgConsumedEst);
+  const today = new Date(); today.setHours(0,0,0,0);
+  const debut = new Date(sac.date_debut);
+  const calendarDaysElapsed = Math.max(1, Math.round((today-debut)/86400000) + 1);
+  const activityRatio = m.n_active > 0 ? m.n_active / calendarDaysElapsed : 0;
+  const avgKgPerActiveDay = m.n_active > 0 ? kgConsumedEst / m.n_active : 0;
+  let finishDateEst = null, remainingCalendarDays = null;
+  if(avgKgPerActiveDay > 0 && activityRatio > 0){
+    remainingCalendarDays = Math.ceil((kgRestant/avgKgPerActiveDay) / activityRatio);
+    const d = new Date(today); d.setDate(d.getDate() + remainingCalendarDays);
+    finishDateEst = d.toISOString().slice(0,10);
+  }
+  return { kgConsumedEst, kgRestant, activityRatio, avgKgPerActiveDay, finishDateEst, remainingCalendarDays, basedOnBrand: kgInfo.basedOnBrand, nRef: kgInfo.n };
+}
+
+/* ===================== FORMULAIRE : NOUVEAU SAC ===================== */
+document.getElementById('dateDebut').value = todayISO();
+document.getElementById('newSacForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const prix = parseFloat(document.getElementById('prix').value);
+  if(!prix || prix <= 0){ alert('Le prix doit être strictement supérieur à 0 €.'); return; }
+  const btn = document.getElementById('btnStartSac');
+  btn.disabled = true;
+  const newSac = {
+    id: newId(),
+    marque: document.getElementById('marque').value.trim(),
+    prix_eur: prix,
+    poids_kg: parseFloat(document.getElementById('poids').value),
+    date_debut: document.getElementById('dateDebut').value,
+    date_fin: '',
+    statut: 'En cours'
+  };
+  const success = await saveSac(newSac);
+  if(success){
+    sacs.push(newSac);
+    e.target.reset();
+    document.getElementById('poids').value = 15;
+    document.getElementById('dateDebut').value = todayISO();
+    renderAll();
+  }
+  btn.disabled = false;
+});
+
+/* ===================== DELEGATION : actions dynamiques ===================== */
+document.addEventListener('submit', async (e)=>{
+
+  if(e.target.matches('.add-entry-form')){
+    e.preventDefault();
+    const sacId = e.target.dataset.sacid;
+    const statut = e.target.querySelector('.statut-jour-select').value;
+    const date = e.target.querySelector('.entry-date').value;
+    const duree = statut==='Normal' ? parseFloat(e.target.querySelector('.entry-duree').value) : null;
+    if(statut==='Normal' && (isNaN(duree) || duree < 0 || duree > 24)){
+      alert('La durée d\'utilisation doit être comprise entre 0 et 24 heures. Vérifie la valeur saisie.');
+      return;
+    }
+    const entry = {
+      id: newId(), sac_id: sacId, date, statut_jour: statut,
+      temp_consigne_c: statut==='Normal' ? e.target.querySelector('.entry-consigne').value : '',
+      duree_util_h: statut==='Normal' ? e.target.querySelector('.entry-duree').value : '',
+      temp_ext_19h_c: statut==='Normal' ? e.target.querySelector('.entry-text').value : '',
+      encrassement: statut==='Normal' ? e.target.querySelector('.entry-encrass').value : '',
+      remarques: e.target.querySelector('.entry-remarques').value.trim()
+    };
+    if(entryIsSuspect(entry)){
+      if(!confirm('⚠️ Cette journée semble avoir une valeur inhabituelle (durée, température ou effort de chauffe hors norme). Vérifie tes chiffres.\n\nEnregistrer tel quel malgré l\'alerte ?')) return;
+    }
+    const success = await saveEntry(entry);
+    if(success){
+      journal.push(entry);
+      renderAll();
+    }
+  }
+
+  if(e.target.matches('.absence-range-form')){
+    e.preventDefault();
+    const sacId = e.target.dataset.sacid;
+    const start = e.target.querySelector('.absence-start').value;
+    const end = e.target.querySelector('.absence-end').value;
+    if(!start || !end){ alert('Merci de renseigner les deux dates.'); return; }
+    if(new Date(end) < new Date(start)){ alert('La date de fin doit être après la date de début.'); return; }
+    const dates = dateRangeArray(start, end);
+    let added = 0, skipped = 0;
+    for(const d of dates){
+      const exists = journal.some(j=> String(j.sac_id) === String(sacId) && j.date === d);
+      if(exists){ skipped++; continue; }
+      const entry = {
+        id: newId(), sac_id: sacId, date: d, statut_jour: 'Absent',
+        temp_consigne_c: '', duree_util_h: '', temp_ext_19h_c: '', encrassement: '',
+        remarques: 'Absence multi-jours'
+      };
+      const success = await saveEntry(entry);
+      if(success){ journal.push(entry); added++; }
+    }
+    renderAll();
+    alert(`${added} jour(s) ajouté(s) en "Absent".${skipped ? ' ' + skipped + ' jour(s) déjà renseigné(s) ont été ignorés pour ne pas écraser de données existantes.' : ''}`);
+  }
+
+  if(e.target.matches('.close-form')){
+    e.preventDefault();
+    const sacId = e.target.dataset.sacid;
+    const dateFin = e.target.querySelector('.close-date').value;
+    const sac = sacs.find(s=> String(s.id) === String(sacId));
+    if(new Date(dateFin) < new Date(sac.date_debut)){ alert('La date de fin doit être après la date de début.'); return; }
+    const updatedSac = { ...sac, date_fin: dateFin, statut: 'Terminé' };
+    const success = await saveSac(updatedSac);
+    if(success){
+      sac.date_fin = dateFin;
+      sac.statut = 'Terminé';
+      renderAll();
+    }
+  }
+});
+
+document.addEventListener('change', (e)=>{
+  if(e.target.matches('.statut-jour-select')){
+    const form = e.target.closest('.add-entry-form');
+    const isAbsent = e.target.value === 'Absent';
+    form.querySelectorAll('.normal-only').forEach(el=> el.style.display = isAbsent ? 'none' : '');
+  }
+});
+
+document.addEventListener('click', async (e)=>{
+  if(e.target.matches('.btn-fetch-entry-temp')){
+    const form = e.target.closest('.add-entry-form');
+    const date = form.querySelector('.entry-date').value;
+    if(!date){ alert('Choisis une date d\'abord.'); return; }
+    e.target.textContent = '...';
+    const t = await fetchTemp19h(date);
+    if(t !== null) form.querySelector('.entry-text').value = t.toFixed(1);
+    else alert('Récupération impossible pour cette date, saisis la température manuellement.');
+    e.target.textContent = '🌡️ T° 19h';
+  }
+  if(e.target.matches('.btn-delete-entry')){
+    const id = e.target.dataset.id;
+    if(confirm('Supprimer cette journée ?')){
+      const success = await deleteEntryRemote(id);
+      if(success){
+        journal = journal.filter(j=> String(j.id) !== String(id));
+        renderAll();
+      }
+    }
+  }
+  if(e.target.matches('.btn-delete-sac')){
+    const id = e.target.dataset.id;
+    if(confirm('Supprimer ce sac et toutes ses journées associées ?')){
+      const success = await deleteSacRemote(id);
+      if(success){
+        sacs = sacs.filter(s=> String(s.id) !== String(id));
+        journal = journal.filter(j=> String(j.sac_id) !== String(id));
+        renderAll();
+      }
+    }
+  }
+});
+
+/* ===================== AFFICHAGE ===================== */
+function scoreColor(score){
+  if(score === null || score === undefined) return '#9aa1ad';
+  if(score >= 0.7) return '#16a34a';
+  if(score >= 0.4) return '#f59e0b';
+  return '#ef4444';
+}
+
+function scoreCellHTML(score, excluded, excludedLabel){
+  if(excluded) return `<span class="excluded-tag">⛔ ${excludedLabel}</span>`;
+  const color = scoreColor(score);
+  const pct = Math.round(score*100);
+  return `<div class="score-cell">
+    <span class="score-badge" style="background:${color}">${score.toFixed(3)}</span>
+    <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%; background:${color};"></div></div>
+  </div>`;
+}
+
+function renderOngoing(){
+  const container = document.getElementById('ongoingContainer');
+  const ongoing = sacs.filter(s=> s.statut === 'En cours');
+  if(!ongoing.length){ container.innerHTML = '<p class="empty-msg">Aucun sac en cours pour le moment.</p>'; return; }
+  const metricsClosed = computeClosedMetrics();
+
+  container.innerHTML = ongoing.map(sac=>{
+    const m = computeSacMetrics(sac);
+    const kgInfo = computeKgPerDD(metricsClosed, sac.marque);
+    const proj = computeProjection(sac, m, kgInfo);
+
+    const entriesRows = m.entries.map(e=>`
+      <tr class="${entryIsSuspect(e) ? 'suspect' : ''}">
+        <td>${e.date}</td>
+        <td>${e.statut_jour === 'Absent' ? '🚫 Absent' : '✅ Normal'}</td>
+        <td>${e.temp_consigne_c || ''}</td>
+        <td>${e.temp_ext_19h_c || ''}</td>
+        <td>${e.duree_util_h || ''}</td>
+        <td>${ {1:'Faible',3:'Moyen',5:'Élevé'}[Number(e.encrassement)] || '—' }</td>
+        <td>${entryIsSuspect(e) ? '<span class="badge-warn">⚠️ À vérifier</span>' : ''}</td>
+        <td>${e.remarques || ''}</td>
+        <td><button class="btn-danger btn-small btn-delete-entry" data-id="${e.id}">✕</button></td>
+      </tr>`).join('');
+
+    const projectionHtml = proj ? `
+      <div class="kpi-mini-grid">
+        <div class="kpi-mini"><div class="val">${m.DD_total.toFixed(1)}</div><div class="lbl">Degrés-jours cumulés</div></div>
+        <div class="kpi-mini"><div class="val">${proj.kgConsumedEst.toFixed(1)} kg</div><div class="lbl">Consommé estimé</div></div>
+        <div class="kpi-mini"><div class="val">${proj.kgRestant.toFixed(1)} kg</div><div class="lbl">Restant estimé</div></div>
+        <div class="kpi-mini"><div class="val">${(proj.activityRatio*100).toFixed(0)}%</div><div class="lbl">Taux d'activité</div></div>
+        <div class="kpi-mini"><div class="val">${proj.finishDateEst || '—'}</div><div class="lbl">Fin estimée</div></div>
+        <div class="kpi-mini"><div class="val">${m.avgEncrass.toFixed(1)}${m.encrassIsAssumed ? ' (non renseigné)' : ''}</div><div class="lbl">Taux d'encrassement moyen (indicatif)</div></div>
+      </div>
+      <p class="hint">Projection basée sur ${proj.nRef} sac(s) terminé(s) ${proj.basedOnBrand ? 'de la même marque' : '(moyenne globale, aucun sac de cette marque terminé encore)'}.</p>
+    ` : `
+      <div class="kpi-mini-grid">
+        <div class="kpi-mini"><div class="val">${m.DD_total.toFixed(1)}</div><div class="lbl">Degrés-jours cumulés</div></div>
+        <div class="kpi-mini"><div class="val">${m.n_active}</div><div class="lbl">Jours actifs</div></div>
+        <div class="kpi-mini"><div class="val">${m.n_absent}</div><div class="lbl">Jours absents</div></div>
+        <div class="kpi-mini"><div class="val">${m.avgEncrass.toFixed(1)}${m.encrassIsAssumed ? ' (non renseigné)' : ''}</div><div class="lbl">Taux d'encrassement moyen (indicatif)</div></div>
+      </div>
+      <p class="hint">📌 Projection de fin de sac indisponible : clôture au moins un premier sac pour calibrer le modèle.</p>
+    `;
+
+    return `
+    <div class="sac-card">
+      <div class="sac-header">
+        <h3>${sac.marque} <span class="badge">En cours depuis le ${sac.date_debut}</span> ${m.nSuspect ? `<span class="badge-warn">⚠️ ${m.nSuspect} journée(s) à vérifier</span>` : ''}</h3>
+        <div>
+          <button class="btn-danger btn-small btn-delete-sac" data-id="${sac.id}">✕ Supprimer le sac</button>
+        </div>
+      </div>
+      <p class="hint">Prix : ${sac.prix_eur} € — Poids : ${sac.poids_kg} kg</p>
+
+      ${projectionHtml}
+
+      ${m.entries.length ? `
+      <table class="mini-table">
+        <thead><tr><th>Date</th><th>Statut</th><th>Température consigne</th><th>Température extérieure à 19h</th><th>Durée d'utilisation</th><th>Taux d'encrassement</th><th>Alerte</th><th>Remarques</th><th></th></tr></thead>
+        <tbody>${entriesRows}</tbody>
+      </table>` : '<p class="empty-msg">Aucune journée enregistrée encore.</p>'}
+
+      <form class="add-entry-form" data-sacid="${sac.id}">
+        <div class="section-title">➕ Ajouter une journée précise</div>
+        <div class="grid-form">
+          <div><label>Date</label><input type="date" class="entry-date" value="${yesterdayISO()}" required></div>
+          <div><label>Statut du jour</label>
+            <select class="statut-jour-select">
+              <option value="Normal">✅ Normal (poêle allumé)</option>
+              <option value="Absent">🚫 Absent (pas allumé)</option>
+            </select>
+          </div>
+          <div class="normal-only"><label>Température consigne (°C)</label><input type="number" class="entry-consigne" step="0.5" value="20"></div>
+          <div class="normal-only"><label>Durée d'utilisation (heures, max 24)</label><input type="number" class="entry-duree" step="0.5" min="0" max="24" value="8"></div>
+          <div class="normal-only">
+            <label>Température extérieure à 19h (°C)</label>
+            <div class="row"><input type="number" class="entry-text" step="0.1"><button type="button" class="btn-secondary btn-small btn-fetch-entry-temp">🌡️ Récupérer</button></div>
+          </div>
+          <div class="normal-only"><label>Taux d'encrassement observé</label>
+            <select class="entry-encrass">
+              <option value="">Non renseigné</option>
+              <option value="1">Faible</option>
+              <option value="3">Moyen</option>
+              <option value="5">Élevé</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px;"><label>Remarques</label><textarea class="entry-remarques" rows="1"></textarea></div>
+        <div class="form-actions">
+          <button type="submit" class="btn-secondary btn-small">➕ Ajouter cette journée</button>
+        </div>
+      </form>
+
+      <form class="absence-range-form" data-sacid="${sac.id}">
+        <div class="section-title">📅 Marquer une période d'absence (ex : vacances)</div>
+        <div class="grid-form">
+          <div><label>Du</label><input type="date" class="absence-start" required></div>
+          <div><label>Au</label><input type="date" class="absence-end" required></div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn-warn btn-small">🚫 Marquer tous ces jours comme Absent</button>
+        </div>
+        <p class="hint">Les jours déjà renseignés dans cette période ne seront jamais écrasés.</p>
+      </form>
+
+      <form class="close-form" data-sacid="${sac.id}" style="margin-top:10px; display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+        <div style="flex:1; min-width:160px;"><label>Clôturer ce sac — date de fin</label><input type="date" class="close-date" value="${todayISO()}" required></div>
+        <button type="submit" class="btn-ok btn-small">🏁 Clôturer le sac</button>
+      </form>
+    </div>`;
+  }).join('');
+}
+
+function renderHistory(){
+  const metricsClosed = computeClosedMetrics();
+  const closed = sacs.filter(s=> s.statut === 'Terminé');
+  const tbody = document.getElementById('historyBody');
+  tbody.innerHTML = closed.slice().sort((a,b)=> new Date(b.date_debut)-new Date(a.date_debut)).map(s=>{
+    const m = metricsClosed[s.id];
+    const thermalCell = scoreCellHTML(m.score_thermique_final, m.thermalExcluded, 'Exclu');
+    const ecoCell = scoreCellHTML(m.score_eco_final, m.ecoExcluded, 'Exclu (prix invalide)');
+    return `<tr>
+      <td><strong>${s.marque}</strong></td><td>${s.date_debut}</td><td>${s.date_fin}</td>
+      <td>${m.n_active}</td><td>${m.n_absent}</td><td>${parseFloat(s.prix_eur).toFixed(2)}</td><td>${s.poids_kg}</td>
+      <td>${m.DD_total.toFixed(1)}</td>
+      <td>${m.thermalExcluded ? '—' : m.efficacite_thermique.toFixed(2)}</td>
+      <td>${m.ecoExcluded ? '—' : m.efficacite_eco.toFixed(2)}</td>
+      <td>${m.avgEncrass.toFixed(1)}${m.encrassIsAssumed ? ' (défaut)' : ''}</td>
+      <td>${thermalCell}</td>
+      <td>${ecoCell}</td>
+      <td><button class="btn-danger btn-small btn-delete-sac" data-id="${s.id}">✕</button></td>
+    </tr>`;
+  }).join('');
+
+  const closedCountGrid = document.getElementById('kpiGridCount');
+  closedCountGrid.innerHTML = `<div class="kpi"><div class="val">${closed.length}</div><div class="lbl">Sacs terminés</div></div>`;
+
+  const validThermal = closed.filter(s=> !metricsClosed[s.id].thermalExcluded);
+  const thermalGrid = document.getElementById('kpiGridThermal');
+  if(!validThermal.length){ thermalGrid.innerHTML = '<p class="empty-msg">Aucun sac valide pour ce score.</p>'; }
+  else{
+    const best = validThermal.reduce((a,b)=> metricsClosed[a.id].score_thermique_final > metricsClosed[b.id].score_thermique_final ? a : b);
+    const worst = validThermal.reduce((a,b)=> metricsClosed[a.id].score_thermique_final < metricsClosed[b.id].score_thermique_final ? a : b);
+    thermalGrid.innerHTML = `
+      <div class="kpi"><div class="val" style="color:#16a34a">${best.marque}</div><div class="lbl">Chauffe le mieux (score ${metricsClosed[best.id].score_thermique_final.toFixed(3)})</div></div>
+      <div class="kpi"><div class="val" style="color:#ef4444">${worst.marque}</div><div class="lbl">Chauffe le moins bien (score ${metricsClosed[worst.id].score_thermique_final.toFixed(3)})</div></div>
+    `;
+  }
+
+  const validEco = closed.filter(s=> !metricsClosed[s.id].ecoExcluded);
+  const ecoGrid = document.getElementById('kpiGridEco');
+  if(!validEco.length){ ecoGrid.innerHTML = '<p class="empty-msg">Aucun sac valide pour ce score.</p>'; }
+  else{
+    const best = validEco.reduce((a,b)=> metricsClosed[a.id].score_eco_final > metricsClosed[b.id].score_eco_final ? a : b);
+    const worst = validEco.reduce((a,b)=> metricsClosed[a.id].score_eco_final < metricsClosed[b.id].score_eco_final ? a : b);
+    ecoGrid.innerHTML = `
+      <div class="kpi"><div class="val" style="color:#16a34a">${best.marque}</div><div class="lbl">Meilleur rapport qualité/prix (score ${metricsClosed[best.id].score_eco_final.toFixed(3)})</div></div>
+      <div class="kpi"><div class="val" style="color:#ef4444">${worst.marque}</div><div class="lbl">Moins bon rapport qualité/prix (score ${metricsClosed[worst.id].score_eco_final.toFixed(3)})</div></div>
+    `;
+  }
+
+  renderCharts(validThermal, validEco, metricsClosed);
+}
+
+let chartThermal, chartEco, chartScatter;
+function renderCharts(validThermal, validEco, metricsClosed){
+  const pixelRatio = Math.max(window.devicePixelRatio || 1, 2);
+
+  const sortedThermal = validThermal.slice().sort((a,b)=> metricsClosed[b.id].score_thermique_final - metricsClosed[a.id].score_thermique_final);
+  if(chartThermal) chartThermal.destroy();
+  chartThermal = new Chart(document.getElementById('chartThermal'), {
+    type:'bar',
+    data:{
+      labels: sortedThermal.map(s=> `${s.marque} (${s.date_debut})`),
+      datasets:[{ label:"Score d'efficacité thermique (indépendant du prix)", data: sortedThermal.map(s=> metricsClosed[s.id].score_thermique_final), backgroundColor: sortedThermal.map(s=> scoreColor(metricsClosed[s.id].score_thermique_final)), borderRadius:6 }]
+    },
+    options:{
+      devicePixelRatio: pixelRatio, responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ min:0, max:1 } },
+      plugins:{ title:{ display:true, text:'🔥 Score d\'efficacité thermique — qui chauffe le mieux, peu importe le prix', font:{ family:"'Space Grotesk', sans-serif", size:14 } } }
+    }
+  });
+
+  const sortedEco = validEco.slice().sort((a,b)=> metricsClosed[b.id].score_eco_final - metricsClosed[a.id].score_eco_final);
+  if(chartEco) chartEco.destroy();
+  chartEco = new Chart(document.getElementById('chartEco'), {
+    type:'bar',
+    data:{
+      labels: sortedEco.map(s=> `${s.marque} (${s.date_debut})`),
+      datasets:[{ label:'Score économique (pondéré par le prix)', data: sortedEco.map(s=> metricsClosed[s.id].score_eco_final), backgroundColor: sortedEco.map(s=> scoreColor(metricsClosed[s.id].score_eco_final)), borderRadius:6 }]
+    },
+    options:{
+      devicePixelRatio: pixelRatio, responsive:true, maintainAspectRatio:false,
+      scales:{ y:{ min:0, max:1 } },
+      plugins:{ title:{ display:true, text:'💶 Score économique — quel sac est le plus rentable', font:{ family:"'Space Grotesk', sans-serif", size:14 } } }
+    }
+  });
+
+  const scatterData = validEco.map(s=> ({ x: parseFloat(s.prix_eur)/parseFloat(s.poids_kg), y: metricsClosed[s.id].score_eco_final, label: s.marque }));
+  const scatterColors = validEco.map(s=> scoreColor(metricsClosed[s.id].score_eco_final));
+  if(chartScatter) chartScatter.destroy();
+  chartScatter = new Chart(document.getElementById('chartScatter'), {
+    type:'scatter',
+    data:{ datasets:[{ label:'Sacs', data:scatterData, backgroundColor:scatterColors, pointRadius:9, pointHoverRadius:12, borderColor:'#fff', borderWidth:1.5 }]},
+    options:{
+      devicePixelRatio: pixelRatio, responsive:true, maintainAspectRatio:false,
+      plugins:{ title:{ display:true, text:'Prix au kg (€) vs Score économique', font:{ family:"'Space Grotesk', sans-serif", size:14 } }, legend:{ display:false },
+        tooltip:{ callbacks:{ label:(ctx)=> `${ctx.raw.label}: ${ctx.raw.x.toFixed(2)}€/kg, score économique ${ctx.raw.y.toFixed(3)}` } } },
+      scales:{
+        x:{ title:{ display:true, text:'Prix au kg (€)' }, grid:{ color:'#eef0f4' } },
+        y:{ title:{ display:true, text:'Score économique' }, min:0, max:1, grid:{ color:'#eef0f4' } }
+      }
+    }
+  });
+}
+
+function renderAll(){
+  renderOngoing();
+  renderHistory();
+}
+
+/* ===================== INIT ===================== */
+window.addEventListener('load', async ()=>{
+  if(API_URL.includes('COLLE_TON_URL_ICI')){
+    document.getElementById('loadingCard').innerHTML = `<div class="loading-overlay" style="color:#b91c1c;">⚠️ L'URL du script Google n'a pas encore été configurée. Modifie la ligne API_URL en haut du fichier.</div>`;
+    return;
+  }
+  await apiLoad();
+  document.getElementById('loadingCard').style.display = 'none';
+  document.getElementById('appContent').style.display = 'block';
+  renderAll();
+});
+</script>
+</body>
+</html>
